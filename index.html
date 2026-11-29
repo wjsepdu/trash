@@ -3,253 +3,196 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>군자동 쓰레기 가이드 - 오늘의 배출 안내</title>
-  <!-- CSV 파일을 쉽게 읽어오는 외부 라이브러리 (PapaParse) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <title>군자동 쓰레기 가이드</title>
   <style>
     :root {
-      --primary: #2563eb;
-      --bg: #f8fafc;
-      --card-bg: #ffffff;
-      --text-main: #1e293b;
-      --text-sub: #64748b;
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --primary: #1d4ed8;
+      --text: #0f172a;
+      --muted: #64748b;
       --ok-bg: #dcfce7;
-      --ok-text: #166534;
+      --ok-fg: #166534;
       --no-bg: #fee2e2;
-      --no-text: #991b1b;
+      --no-fg: #991b1b;
+      --border: #e2e8f0;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', -apple-system, sans-serif; }
-    body { background-color: var(--bg); color: var(--text-main); display: flex; justify-content: center; padding: 20px; }
-    .app-container { width: 100%; max-width: 440px; }
-    
-    header { margin-bottom: 20px; text-align: center; }
-    header h1 { font-size: 1.5rem; font-weight: 800; color: var(--primary); }
-    header p { font-size: 0.9rem; color: var(--text-sub); margin-top: 4px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 20px; display: flex; justify-content: center; }
+    .wrap { width: 100%; max-width: 440px; }
+    header { text-align: center; margin-bottom: 16px; }
+    header h1 { font-size: 1.4rem; color: var(--primary); }
+    header p { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
 
-    /* 데이터 업로드 및 테스트 컨트롤 영역 */
-    .control-box {
-      background: #e2e8f0; padding: 14px; border-radius: 12px; margin-bottom: 20px; font-size: 0.85rem;
+    .toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
+    select, button {
+      border-radius: 10px; border: 1px solid var(--border); font-size: 0.9rem; padding: 10px 12px;
     }
-    .control-box label { font-weight: 700; display: block; margin-bottom: 6px; }
-    .control-row { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
-    select, input[type="file"] {
-      padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 0.85rem; width: 100%;
-    }
+    select { flex: 1; background: #fff; color: var(--text); }
+    button { background: var(--primary); color: #fff; border: none; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
 
-    /* 오늘의 배출 안내 메인 카드 */
-    .today-card {
-      background: var(--card-bg); border-radius: 16px; padding: 20px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.06); margin-bottom: 16px;
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05); margin-bottom: 14px;
     }
-    .date-badge {
-      display: inline-block; background: #eff6ff; color: var(--primary);
-      font-weight: 700; font-size: 0.85rem; padding: 4px 10px; border-radius: 20px; margin-bottom: 10px;
-    }
-    .status-title { font-size: 1.3rem; font-weight: 800; margin-bottom: 16px; line-height: 1.4; }
-    
-    .trash-item {
+    .tag { display: inline-block; background: #eff6ff; color: var(--primary); font-weight: 700; font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; margin-bottom: 10px; }
+    .headline { font-size: 1.2rem; font-weight: 800; margin-bottom: 14px; }
+
+    .row {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 14px; border-radius: 12px; background: #f1f5f9; margin-bottom: 10px;
+      padding: 12px; border-radius: 12px; background: #f8fafc; margin-bottom: 8px;
     }
-    .trash-info h3 { font-size: 1rem; font-weight: 700; }
-    .trash-info p { font-size: 0.8rem; color: var(--text-sub); margin-top: 3px; }
-    
-    .badge { font-size: 0.8rem; font-weight: 700; padding: 5px 10px; border-radius: 8px; }
-    .badge.ok { background: var(--ok-bg); color: var(--ok-text); }
-    .badge.no { background: var(--no-bg); color: var(--no-text); }
+    .row-title { font-weight: 700; font-size: 0.95rem; }
+    .row-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .badge { font-size: 0.78rem; font-weight: 700; padding: 5px 10px; border-radius: 8px; }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .badge.no { background: var(--no-bg); color: var(--no-fg); }
 
-    .detail-box {
-      margin-top: 14px; padding-top: 14px; border-top: 1px dashed #cbd5e1;
-      font-size: 0.82rem; color: var(--text-sub); line-height: 1.5;
+    .ai-box { margin-top: 12px; }
+    .ai-box input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); font-size: 0.88rem; margin-bottom: 8px;
+    }
+    .ai-result {
+      background: #f8fafc; border-left: 3px solid var(--primary);
+      padding: 12px; border-radius: 8px; font-size: 0.86rem; line-height: 1.5; white-space: pre-line;
     }
   </style>
 </head>
 <body>
+  <div class="wrap">
+    <header>
+      <h1>군자동 쓰레기 가이드</h1>
+      <p>오늘의 배출 안내 카드 (MVP)</p>
+    </header>
 
-<div class="app-container">
-  <header>
-    <h1>🗑️ 군자동 쓰레기 가이드</h1>
-    <p>원룸 자취생을 위한 오늘의 배출 안내 (MVP)</p>
-  </header>
-
-  <!-- 1. 공공데이터 CSV 불러오기 및 요일 시뮬레이션 -->
-  <div class="control-box">
-    <label for="csvFile">📂 공공데이터 CSV 파일 선택 (테스트용)</label>
-    <input type="file" id="csvFile" accept=".csv" />
-    
-    <div class="control-row">
-      <select id="dongSelect">
-        <option value="군자동">군자동 (기본 샘플)</option>
-      </select>
-      <select id="daySelect">
-        <option value="오늘">오늘 요일 자동</option>
-        <option value="월">월요일 테스트</option>
-        <option value="화">화요일 테스트</option>
-        <option value="수">수요일 테스트</option>
-        <option value="목">목요일 테스트</option>
-        <option value="금">금요일 테스트</option>
-        <option value="토">토요일 테스트</option>
-        <option value="일">일요일 테스트</option>
+    <div class="toolbar">
+      <select id="daySelect" aria-label="요일 선택">
+        <option value="오늘">오늘 기준</option>
+        <option value="월">월요일</option>
+        <option value="화">화요일</option>
+        <option value="수">수요일</option>
+        <option value="목">목요일</option>
+        <option value="금">금요일</option>
+        <option value="토">토요일</option>
+        <option value="일">일요일</option>
       </select>
     </div>
+
+    <section class="card">
+      <span class="tag" id="dateBadge">확인 중</span>
+      <h2 class="headline" id="headline">오늘 배출 정보를 불러오는 중입니다</h2>
+      <div id="itemsContainer"></div>
+    </section>
+
+    <section class="card ai-box">
+      <h2 class="headline" style="font-size: 1rem; margin-bottom: 8px;">Gemini 배출 팁 물어보기</h2>
+      <input id="questionInput" type="text" placeholder="예: 오늘 치킨 뼈나 배달용기는 어떻게 버려?" />
+      <button id="askBtn" style="width: 100%;" type="button">AI 안내 받기</button>
+      <div class="ai-result" id="aiResult" style="margin-top: 10px;">
+        질문을 입력하거나 버튼을 누르면 오늘 배출 기준에 맞춘 안내를 보여줍니다.
+      </div>
+    </section>
   </div>
 
-  <!-- 2. 1순위 MVP: 오늘의 배출 안내 카드 -->
-  <main class="today-card" id="guideCard">
-    <span class="date-badge" id="todayLabel">로딩 중...</span>
-    <h2 class="status-title" id="mainMessage">오늘 배출 정보를 확인하세요</h2>
+  <script>
+    const DAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
-    <div id="trashList">
-      <!-- 자바스크립트로 배출 카드 항목이 생성됩니다 -->
-    </div>
+    // CSV에서 확인한 군자동 기준 값으로 교체해서 사용하세요 (현재는 예시 값)
+    const GUNJA_GUIDE = {
+      dong: "군자동",
+      timeRange: "18:00 ~ 24:00",
+      categories: [
+        { name: "일반 생활쓰레기", days: ["일", "화", "목"], note: "종량제 봉투 사용" },
+        { name: "음식물 쓰레기", days: ["일", "화", "목"], note: "물기 제거 후 전용용기·봉투" },
+        { name: "재활용품", days: ["일", "화", "목"], note: "이물질 제거 및 분리 배출" }
+      ]
+    };
 
-    <div class="detail-box" id="extraNote">
-      ※ 공공데이터 파일이 업로드되지 않아 기본 예시 데이터를 표시 중입니다.
-    </div>
-  </main>
-</div>
+    function getActiveDay() {
+      const sel = document.getElementById("daySelect").value;
+      if (sel !== "오늘") return sel;
+      return DAYS[new Date().getDay()];
+    }
 
-<script>
-  // 요일 배열
-  const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
-  
-  // CSV 업로드 전 기본으로 보여줄 샘플 데이터 (창작 예시)
-  let currentData = {
-    dong: "군자동",
-    generalDays: "일, 화, 목",      // 생활쓰레기 배출요일
-    foodDays: "일, 화, 목",         // 음식물쓰레기 배출요일
-    recycleDays: "일, 화, 목",      // 재활용품 배출요일
-    startTime: "18:00",             // 배출 시작 시각
-    endTime: "24:00",               // 배출 종료 시각
-    method: "종량제 봉투 및 전용 수거함 배출 (일몰 후 배출 권장)"
-  };
+    function getCardSummary() {
+      const day = getActiveDay();
+      const now = new Date();
+      const dateText = `${now.getMonth() + 1}월 ${now.getDate()}일 (${day}요일)`;
 
-  let parsedRows = [];
+      const rows = GUNJA_GUIDE.categories.map((cat) => {
+        const canEmit = cat.days.includes(day);
+        return {
+          ...cat,
+          canEmit,
+          daysText: cat.days.join(", ")
+        };
+      });
 
-  // 오늘 요일 구하기
-  function getTargetDay() {
-    const selected = document.getElementById('daySelect').value;
-    if (selected !== '오늘') return selected;
-    const now = new Date();
-    return DAYS[now.getDay()];
-  }
+      return { day, dateText, rows };
+    }
 
-  // 화면 카드 렌더링 함수
-  function renderCard() {
-    const targetDay = getTargetDay();
-    const now = new Date();
-    const dateStr = `${now.getMonth() + 1}월 ${now.getDate()}일 (${targetDay}요일)`;
-    
-    document.getElementById('todayLabel').textContent = `📍 ${currentData.dong} · ${dateStr}`;
+    function render() {
+      const { day, dateText, rows } = getCardSummary();
+      document.getElementById("dateBadge").textContent = `${GUNJA_GUIDE.dong} · ${dateText}`;
 
-    // 요일 포함 여부 체크 함수
-    const canThrow = (daysStr) => daysStr && daysStr.includes(targetDay);
+      const okCount = rows.filter((r) => r.canEmit).length;
+      document.getElementById("headline").textContent =
+        okCount > 0 ? `오늘은 ${okCount}개 품목 배출 가능` : "오늘은 배출일이 아닙니다";
 
-    const items = [
-      {
-        name: "일반 생활쓰레기",
-        days: currentData.generalDays || "정보 없음",
-        time: `${currentData.startTime} ~ ${currentData.endTime}`,
-        ok: canThrow(currentData.generalDays)
-      },
-      {
-        name: "음식물 쓰레기",
-        days: currentData.foodDays || "정보 없음",
-        time: `${currentData.startTime} ~ ${currentData.endTime}`,
-        ok: canThrow(currentData.foodDays)
-      },
-      {
-        name: "재활용품 (플라스틱·캔·종이)",
-        days: currentData.recycleDays || "정보 없음",
-        time: `${currentData.startTime} ~ ${currentData.endTime}`,
-        ok: canThrow(currentData.recycleDays)
-      }
-    ];
+      document.getElementById("itemsContainer").innerHTML = rows
+        .map(
+          (r) => `
+          <div class="row">
+            <div>
+              <div class="row-title">${r.name}</div>
+              <div class="row-sub">요일: ${r.daysText} · 시간: ${GUNJA_GUIDE.timeRange} · ${r.note}</div>
+            </div>
+            <span class="badge ${r.canEmit ? "ok" : "no"}">${r.canEmit ? "배출 가능" : "배출 불가"}</span>
+          </div>
+        `
+        )
+        .join("");
+    }
 
-    const availableCount = items.filter(i => i.ok).length;
-    document.getElementById('mainMessage').textContent = 
-      availableCount > 0 
-        ? `오늘은 ${availableCount}가지 품목을 버릴 수 있어요!` 
-        : `오늘은 쓰레기 배출일이 아니에요 🚫`;
+    async function askGemini() {
+      const btn = document.getElementById("askBtn");
+      const resultEl = document.getElementById("aiResult");
+      const question = document.getElementById("questionInput").value.trim();
+      const { day, rows } = getCardSummary();
 
-    const listEl = document.getElementById('trashList');
-    listEl.innerHTML = items.map(item => `
-      <div class="trash-item">
-        <div class="trash-info">
-          <h3>${item.name}</h3>
-          <p>배출요일: ${item.days} | 시간: ${item.time}</p>
-        </div>
-        <span class="badge ${item.ok ? 'ok' : 'no'}">
-          ${item.ok ? '배출 가능' : '배출 불가'}
-        </span>
-      </div>
-    `).join('');
+      btn.disabled = true;
+      resultEl.textContent = "Gemini가 안내를 생성 중입니다...";
 
-    document.getElementById('extraNote').innerHTML = `<strong>배출 방법 안내:</strong> ${currentData.method}`;
-  }
-
-  // CSV 파일 업로드 및 파싱 처리
-  document.getElementById('csvFile').addEventListener('change', function(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    // 공공데이터 포털 CSV는 보통 EUC-KR 인코딩을 사용함
-    Papa.parse(file, {
-      header: true,
-      encoding: "EUC-KR",
-      skipEmptyLines: true,
-      complete: function(results) {
-        parsedRows = results.data;
-        alert(`총 ${parsedRows.length}개의 지역 데이터를 불러왔습니다!`);
-        
-        // '군자동' 데이터 우선 검색 (컬럼명은 표준데이터 기준)
-        const dongSelect = document.getElementById('dongSelect');
-        dongSelect.innerHTML = '';
-
-        // 데이터에 있는 읍면동 목록 채우기 (상위 50개 또는 군자동 포함)
-        const gunjaRows = parsedRows.filter(r => JSON.stringify(r).includes('군자동'));
-        const displayRows = gunjaRows.length > 0 ? gunjaRows : parsedRows.slice(0, 30);
-
-        displayRows.forEach((row, idx) => {
-          const opt = document.createElement('option');
-          const sigungu = row['시군구명'] || '';
-          const dong = row['읍면동명'] || row['관리구역명'] || `지역 ${idx+1}`;
-          opt.value = idx;
-          opt.textContent = `${sigungu} ${dong}`.trim();
-          dongSelect.appendChild(opt);
+      try {
+        const res = await fetch("/api/guide", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            dong: GUNJA_GUIDE.dong,
+            day,
+            timeRange: GUNJA_GUIDE.timeRange,
+            schedule: rows.map((r) => `${r.name}(${r.daysText}, ${r.canEmit ? "가능" : "불가"})`),
+            question: question || "오늘 원룸 자취생이 주의해야 할 쓰레기 배출 팁을 3줄로 알려줘."
+          })
         });
 
-        if (displayRows.length > 0) {
-          applyRowData(displayRows[0]);
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "API 호출에 실패했습니다.");
         }
-
-        dongSelect.onchange = function() {
-          applyRowData(displayRows[this.value]);
-        };
+        resultEl.textContent = data.answer || "응답이 비어 있습니다.";
+      } catch (err) {
+        resultEl.textContent = `오류: ${err.message}`;
+      } finally {
+        btn.disabled = false;
       }
-    });
-  });
+    }
 
-  // 선택한 CSV 행을 화면 데이터로 매핑
-  function applyRowData(row) {
-    currentData = {
-      dong: `${row['시군구명'] || ''} ${row['읍면동명'] || '선택 지역'}`.trim(),
-      generalDays: row['생활쓰레기배출요일'] || '요일 정보 없음',
-      foodDays: row['음식물쓰레기배출요일'] || '요일 정보 없음',
-      recycleDays: row['재활용품배출요일'] || '요일 정보 없음',
-      startTime: row['생활쓰레기배출시작시각'] || '18:00',
-      endTime: row['생활쓰레기배출종료시각'] || '24:00',
-      method: row['생활쓰레기배출방법'] || row['미수거일'] || '지정된 장소에 규격봉투로 배출'
-    };
-    renderCard();
-  }
-
-  // 요일 테스트 변경 시 즉시 화면 갱신
-  document.getElementById('daySelect').addEventListener('change', renderCard);
-
-  // 초기 화면 실행
-  renderCard();
-</script>
-
+    document.getElementById("daySelect").addEventListener("change", render);
+    document.getElementById("askBtn").addEventListener("click", askGemini);
+    render();
+  </script>
 </body>
 </html>
